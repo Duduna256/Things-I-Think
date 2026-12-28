@@ -1,0 +1,116 @@
+/* Money and books (/money) and the admin's payouts page (/admin/payouts). Everything here is
+   prefixed money-; shared pieces (.dash-stat, .dash-form, .field, .check, .adm-table, .empty,
+   .card, .btn) come from dashboard.css and globals.css. Built for a phone in one hand, nothing
+   narrower than 320px, and the statement prints as a plain table. */
+
+/* ---------- Month picker ---------- */
+.money-month { display: grid; gap: 12px; }
+.money-month .dash-day-nav { justify-content: flex-start; }
+.money-month-label { font-family: var(--display); }
+.money-month-form .field { flex: 1 1 200px; min-width: 0; max-width: 320px; }
+.money-month-form .btn-sm { height: 48px; }
+.money-notice { margin: 0; }
+
+/* ---------- Cards ---------- */
+.money-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.money-card b { font-size: clamp(1.25rem, 2.2vw, 1.7rem); padding-block: 0.1em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.money-card .muted { font-size: 0.85rem; line-height: 1.35; }
+.money-card.is-minus b { color: var(--err); }
+.money-card.dash-stat-money { grid-column: 1 / -1; }
+.money-cards-admin { grid-template-columns: minmax(0, 1fr); max-width: 420px; }
+.money-cards-admin .money-card.dash-stat-money { grid-column: auto; }
+
+/* ---------- Statement ---------- */
+.money-statement-body { display: grid; gap: 14px; }
+.money-print-head { display: none; }
+.money-table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; font-variant-numeric: tabular-nums; }
+.money-table th, .money-table td { padding: 12px 14px; text-align: left; vertical-align: top; border-top: 1px solid var(--line); }
+.money-table thead th { border-top: 0; background: var(--soft); color: var(--muted); font-size: 0.76rem; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; white-space: nowrap; }
+.money-table tbody th { font-weight: 500; }
+.money-table td { color: var(--ink-2); white-space: nowrap; }
+.money-table tbody th, .money-table tfoot th { white-space: normal; min-width: 0; }
+.money-num { text-align: right !important; }
+.money-what { display: block; font-weight: 700; color: var(--ink); }
+.money-note { display: block; font-size: 0.88rem; overflow-wrap: anywhere; margin-top: 2px; }
+.money-in { color: #0b5b41; font-weight: 700; }
+.money-out { color: var(--ink); font-weight: 600; }
+.money-bal { font-weight: 800; color: var(--ink); }
+.money-row-open td, .money-row-open th, .money-row-close td, .money-row-close th { background: var(--soft); }
+.money-row-close th, .money-row-close td { border-top: 2px solid var(--ink); }
+.money-row-income .money-what { color: var(--ink-2); }
+.money-row-fee .money-out, .money-row-refund .money-out { color: var(--warn); }
+.money-empty { margin: 0; }
+
+/* ---------- Record spending ---------- */
+.money-form-lede { margin-top: -8px; font-size: 0.95rem; }
+.money-from { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 6px; align-content: start; }
+.money-from legend { padding: 0; margin-bottom: 6px; font-weight: 600; font-size: 0.92rem; }
+.money-from-options { display: flex; flex-wrap: wrap; gap: 6px 22px; }
+.money-from-options .check { min-height: 44px; }
+
+/* ---------- Payouts ---------- */
+.money-payouts { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.money-payout {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 16px; align-items: baseline;
+  padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: var(--white);
+}
+.money-payout-main { display: grid; gap: 2px; min-width: 0; }
+.money-payout-main b { font-size: 1.15rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.money-payout-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 0.9rem; }
+
+/* The admin's table */
+.money-held b { font-size: 1.1rem; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.money-ref { display: block; }
+.money-admin-table td.money-admin-form { min-width: 320px; }
+.money-payout-form { display: grid; gap: 12px; min-width: 0; }
+.money-payout-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.money-payout-grid .field { min-width: 0; }
+.money-payout-grid .field input { min-width: 0; width: 100%; }
+.money-payout-hint { align-self: center; font-size: 0.9rem; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 760px) {
+  .money-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .money-admin-table td.money-admin-form { min-width: 0; }
+  .money-payout-grid { grid-template-columns: minmax(0, 1fr); }
+  .money-admin-table td[data-label]::before { min-width: 96px; }
+}
+@media (max-width: 600px) {
+  /* Each statement line becomes a small card: what, then the money. */
+  .money-table, .money-table thead, .money-table tbody, .money-table tfoot, .money-table tr, .money-table th, .money-table td { display: block; }
+  .money-table { border: 0; border-radius: 0; overflow: visible; }
+  .money-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .money-table tbody, .money-table tfoot { display: grid; gap: 10px; }
+  .money-table tfoot { margin-top: 10px; }
+  .money-table tr { display: grid; gap: 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); }
+  .money-table th, .money-table td { padding: 0; border: 0; white-space: normal; }
+  .money-table tbody th, .money-table tfoot th { order: -1; }
+  .money-table td[data-label] { display: flex; justify-content: space-between; gap: 10px; font-size: 0.95rem; text-align: right !important; }
+  .money-table td[data-label]::before { content: attr(data-label); flex: none; color: var(--muted); font-weight: 600; text-align: left; }
+  .money-table td[data-label="Date"] { order: -2; justify-content: flex-start; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted); }
+  .money-table td[data-label="Date"]::before { display: none; }
+  .money-table td[data-label]:empty { display: none; }
+  .money-row-open, .money-row-close { background: var(--soft) !important; }
+  .money-row-close th, .money-row-close td { border-top: 0; }
+}
+@media (max-width: 400px) {
+  .money-cards { grid-template-columns: minmax(0, 1fr); }
+  .money-month-form .btn-sm { width: 100%; }
+}
+
+/* ---------- Print: the statement only ---------- */
+@media print {
+  .nav, .demo-bar, .footer, .dash-live, .toast, .money-noprint, .dash > :not(.dash-body), .dash-body > :not(.money-statement) { display: none !important; }
+  .dash, .dash-body, .wrap, .page { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+  .money-statement { display: block; }
+  .money-print-head { display: block; margin-bottom: 14px; }
+  .money-print-head h2 { font-size: 20pt; margin: 2px 0 6px; }
+  .money-print-head p { font-size: 10pt; color: #333; }
+  .money-table { border: 0; border-radius: 0; font-size: 10pt; }
+  .money-table th, .money-table td { padding: 6px 8px; border-top: 1px solid #bbb; color: #000; }
+  .money-table thead th { background: #eee; color: #000; }
+  .money-table tr { break-inside: avoid; }
+  .money-in, .money-out, .money-bal, .money-what { color: #000; }
+  .money-note { color: #444; }
+  .money-row-open td, .money-row-open th, .money-row-close td, .money-row-close th { background: #f3f3f3; }
+}
