@@ -6,11 +6,13 @@ import { cache } from "react";
 import { Cover } from "@shared/components/Cover";
 import { Icon } from "@shared/components/Icon";
 import { Rating } from "@shared/components/Rating";
+import { TierBadge } from "@shared/components/TierBadge";
 import { placeName } from "@/components/VenueCard";
 import { features } from "@shared/config/features";
 import { site } from "@shared/config/site";
 import { data } from "@shared/lib/data";
 import { plural, ugx } from "@shared/lib/format";
+import { badgeFor } from "@shared/lib/verification/rules";
 import { openDaysText } from "@shared/lib/time";
 import type { BusinessDetail, BusinessStatus, ReviewWithBusiness } from "@shared/lib/types";
 import { closedToday, fromPrice, todayText, weekRows } from "@/components/venue/hours";
@@ -139,6 +141,11 @@ export default async function VenuePage({ params }: Props) {
           <div className="vpage-intro">
             {category && <p className="eyebrow">{category.name}</p>}
             <h1 className="vpage-name">{b.name}</h1>
+            {/* How far the reClain team has checked this business, in the team's own words. */}
+            <p className="tier-line">
+              <TierBadge tier={b.tier} size="md" />
+              {b.tier !== "registered" && <span>{badgeFor(b.tier).meaning}</span>}
+            </p>
             <ul className="vpage-meta">
               <li>
                 <Rating value={b.ratingAvg} count={b.ratingCount} />

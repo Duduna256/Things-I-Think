@@ -306,3 +306,26 @@ dialog::backdrop { background: rgba(17, 16, 19, 0.5); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Tier badges */
+/* <TierBadge> (components/TierBadge.tsx): the verification tier on cards, venue pages and the
+   admin's tables. position: relative keeps the .sr-only text inside the badge's own box, so it
+   can't escape a clipped rail and widen the page. Four tones, readable at 320px. */
+.tier {
+  position: relative; display: inline-flex; align-items: center; gap: 5px; vertical-align: middle;
+  border-radius: 999px; font-weight: 700; white-space: nowrap; max-width: 100%; line-height: 1.2;
+}
+.tier .ic { flex: none; }
+.tier-sm { padding: 3px 9px; font-size: 0.76rem; }
+.tier-sm .ic { width: 13px; height: 13px; }
+.tier-md { padding: 6px 12px; font-size: 0.9rem; }
+.tier-md .ic { width: 16px; height: 16px; }
+.tier-registered { background: var(--soft); color: var(--muted); font-weight: 600; white-space: normal; }
+.tier-verified { background: var(--jac-soft); color: var(--jac-ink); }
+.tier-guaranteed { background: var(--ok-soft); color: #0b5b41; }
+.tier-certified { background: var(--ink); color: var(--sun); }
+/* Badge plus its one-line meaning, under a venue's name. */
+.tier-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--ink-2); font-size: 0.95rem; min-width: 0; }
+.tier-line > span:not(.tier) { font-weight: 500; overflow-wrap: anywhere; min-width: 0; }
+/* On a card the badge sits in the body's grid; a flex row keeps it from stretching. */
+.vcard-body .tier { justify-self: start; margin-top: 4px; }

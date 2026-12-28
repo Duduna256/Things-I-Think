@@ -1,0 +1,115 @@
+/* Verification: the owner's badge page (/verification) and the team's review page
+   (/admin/verification). Everything here is prefixed ver-; shared pieces (.card, .pill, .field,
+   .dash-form, .notice, .adm-table, .btn, .tier) come from dashboard.css and globals.css.
+   Built for a phone in one hand: 44px+ targets, nothing narrower than 320px. */
+
+/* ---------- Your badge now ---------- */
+.ver-current { display: grid; gap: 12px; }
+.ver-current-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.ver-meaning { font-weight: 600; color: var(--ink-2); overflow-wrap: anywhere; min-width: 0; }
+.ver-promise { color: var(--ink-2); max-width: 64ch; }
+.ver-next { display: flex; gap: 10px; align-items: flex-start; font-weight: 700; }
+.ver-next .ic { flex: none; margin-top: 3px; color: var(--jac); }
+.ver-notice { font-weight: 600; }
+.ver-notice .ic { flex: none; }
+
+/* ---------- The ladder ---------- */
+.ver-ladder { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; position: relative; }
+.ver-ladder::before { content: ""; position: absolute; left: 15px; top: 24px; bottom: 24px; width: 2px; border-radius: 2px; background: var(--line); }
+.ver-rung {
+  position: relative; display: grid; gap: 8px; padding: 14px 16px 14px 48px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--white); min-width: 0;
+}
+.ver-rung.is-reached { background: var(--soft); border-color: transparent; }
+.ver-rung.is-current { border: 2px solid var(--jac); background: var(--white); }
+.ver-rung-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ver-rung-head h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 1.1rem; font-weight: 750; letter-spacing: -0.02em; }
+.ver-rung-mark {
+  position: absolute; left: 6px; top: 14px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--white); color: var(--muted); box-shadow: 0 0 0 2px var(--line);
+}
+.ver-rung-mark .ic { width: 14px; height: 14px; }
+.ver-rung.is-reached .ver-rung-mark { background: var(--ok); color: var(--white); box-shadow: 0 0 0 2px var(--ok); }
+.ver-rung.is-current .ver-rung-mark { box-shadow: 0 0 0 2px var(--jac); }
+.ver-rung.is-current.is-reached .ver-rung-mark { background: var(--jac); }
+.ver-rung-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+.ver-you { font-size: 0.72rem; }
+.ver-rung-text { color: var(--ink-2); font-size: 0.95rem; max-width: 64ch; }
+.ver-rung-needs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.ver-need { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; font-size: 0.9rem; color: var(--ink-2); }
+.ver-need .ic { width: 15px; height: 15px; }
+.ver-need.is-passed { color: #0b5b41; }
+.ver-need.is-passed .ic { color: var(--ok); }
+.ver-need.is-waiting .ic { color: var(--warn); }
+.ver-need.is-failed { color: var(--err); }
+.ver-need.is-not_sent { color: var(--muted); }
+
+/* ---------- Your checks ---------- */
+.ver-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ver-checks > li { min-width: 0; }
+.ver-check { display: grid; gap: 10px; padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--white); min-width: 0; }
+.ver-check.is-passed { background: var(--soft); border-color: transparent; }
+.ver-check.is-failed { border-color: #f2c4bf; }
+.ver-check-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.ver-check-head h3 { font-size: 1.1rem; font-weight: 750; letter-spacing: -0.02em; }
+.ver-check-proves { color: var(--ink-2); font-size: 0.95rem; }
+.ver-check-dates, .ver-check-wait { font-size: 0.9rem; }
+.ver-check-note { display: flex; gap: 10px; align-items: flex-start; background: var(--err-soft); color: var(--err); border-radius: 12px; padding: 12px 14px; font-size: 0.95rem; }
+.ver-check-note .ic { flex: none; margin-top: 2px; }
+.ver-check-note span { color: var(--ink); overflow-wrap: anywhere; }
+.ver-check-note b { color: var(--err); }
+.ver-check > .btn { justify-self: start; }
+.ver-form { margin-top: 4px; }
+.ver-form h4 { font-family: var(--display); font-size: 1.15rem; font-weight: 750; letter-spacing: -0.02em; }
+.ver-form-what { color: var(--ink-2); font-size: 0.95rem; }
+.ver-form input[type="file"] {
+  width: 100%; min-height: 48px; border: 1px dashed var(--ink-2); border-radius: 12px; padding: 12px 14px;
+  background: var(--soft); font: 500 0.95rem var(--font); color: var(--ink);
+}
+.ver-form input[type="file"]::file-selector-button {
+  border: 0; border-radius: 999px; padding: 8px 14px; margin-right: 12px;
+  background: var(--ink); color: var(--white); font: 600 0.92rem var(--font); cursor: pointer;
+}
+.ver-form input[type="file"][aria-invalid="true"] { border-color: var(--err); }
+
+/* ---------- Admin: the queue ---------- */
+.ver-queue td { min-width: 0; }
+.ver-cell { display: grid; gap: 4px; min-width: 0; }
+.ver-kind { display: block; color: var(--ink); font-weight: 700; }
+.ver-lookfor { display: block; font-size: 0.85rem; max-width: 34ch; }
+.ver-owner-note { white-space: pre-line; overflow-wrap: anywhere; display: block; max-width: 36ch; }
+.ver-evidence { white-space: nowrap; }
+.ver-evidence .ic { width: 16px; height: 16px; }
+.ver-decide { min-width: 260px; }
+.ver-review { display: grid; gap: 10px; min-width: 0; }
+.ver-review .field textarea { min-height: 64px; font-size: 0.92rem; }
+.ver-review-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.ver-review-btns .btn { flex: 1 1 100px; }
+
+/* ---------- Admin: badges ---------- */
+.ver-passed { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.ver-badge-cell { display: grid; gap: 6px; justify-items: start; }
+.ver-standing { font-weight: 600; font-size: 0.85rem; }
+.ver-standing.is-more { color: #0b5b41; }
+.ver-standing.is-less { color: var(--warn); }
+.ver-set { min-width: 240px; }
+.ver-settier { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: start; min-width: 0; }
+.ver-settier .field { min-width: 0; }
+.ver-settier .field select { min-height: 44px; }
+.ver-settier .btn { height: 48px; }
+.ver-settier .dash-live { grid-column: 1 / -1; }
+
+@media (max-width: 900px) {
+  .ver-decide, .ver-set { min-width: 0; }
+  .ver-lookfor, .ver-owner-note { max-width: none; }
+  .ver-badges td[data-label="Badge"] { align-items: flex-start; }
+}
+@media (max-width: 600px) {
+  .ver-rung { padding: 12px 14px 12px 42px; }
+  .ver-ladder::before { left: 13px; }
+  .ver-rung-mark { left: 4px; }
+  .ver-check { padding: 14px; }
+  .ver-check > .btn, .ver-review-btns .btn { width: 100%; justify-self: stretch; }
+  .ver-settier { grid-template-columns: minmax(0, 1fr); }
+  .ver-settier .btn { width: 100%; }
+}
