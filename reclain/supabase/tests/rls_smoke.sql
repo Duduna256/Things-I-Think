@@ -1,6 +1,6 @@
 -- Smoke test for Row Level Security and the booking functions.
 -- Paste the whole file into the Supabase SQL editor and run it in one go.
--- It ends by raising an error whose message lists the results: every "ok" should be true (55 checks).
+-- It ends by raising an error whose message lists the results: every "ok" should be true (63 checks).
 -- Because it all runs as one transaction, that final error rolls everything back.
 
 create temp table t_results (n serial, step text, ok boolean, detail text);
@@ -361,6 +361,69 @@ do $$ declare b public.bookings; begin
 exception when others then
   insert into t_results (step, ok, detail) values ('a one-person job takes the last braider and the second dryer', false, sqlerrm);
 end $$;
+reset role;
+
+-- ---------- the team: reviews checks, grants a badge, pays out ----------
+-- A fourth person, on the reClain team.
+insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
+values ('44444444-4444-4444-4444-444444444444', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'team@test.reclain', '', now(), '{"full_name":"Team Test"}', now(), now());
+update public.profiles set is_admin = true where id = '44444444-4444-4444-4444-444444444444';
+-- The booking paid online through the webhook happened earlier today, so the owner can complete it.
+select set_config('test.paid_online', (select booking_id::text from public.payments where tx_ref = 'TEST-TX-1'), false);
+update public.bookings set starts_at = now() - interval '3 hours', ends_at = now() - interval '90 minutes' where id = current_setting('test.paid_online')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
+do $$ declare b public.bookings; begin
+  b := public.set_booking_status(current_setting('test.paid_online')::uuid, 'completed');
+  insert into t_results (step, ok, detail)
+  select 'completing a paid online booking posts income and the 10% fee',
+    count(*) filter (where e.kind = 'income') = 1 and count(*) filter (where e.kind = 'fee') = 1
+    and coalesce(sum(l.debit) filter (where e.kind = 'fee' and a.code = '5000'), 0) = round(b.total * 10 / 100.0)
+    and coalesce(sum(l.credit) filter (where e.kind = 'fee' and a.code = '1200'), 0) = round(b.total * 10 / 100.0),
+    count(*)::text || ' lines, total ' || b.total::text
+    from public.ledger_entries e join public.ledger_lines l on l.entry_id = e.id join public.ledger_accounts a on a.id = l.account_id
+   where e.booking_id = b.id and e.kind in ('income', 'fee');
+exception when others then
+  insert into t_results (step, ok, detail) values ('completing a paid online booking posts income and the 10% fee', false, sqlerrm);
+end $$;
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}', true);
+do $$ declare c public.business_checks; biz uuid := (select biz from t_ctx); p public.payouts; held int; momo int; begin
+  begin
+    perform public.admin_set_business_tier(biz, 'verified');
+    insert into t_results (step, ok, detail) values ('a badge is refused until its checks pass', false, 'granted');
+  exception when others then
+    insert into t_results (step, ok, detail) values ('a badge is refused until its checks pass', sqlerrm like 'Not yet%', sqlerrm);
+  end;
+  c := public.admin_review_check((select id from public.business_checks where business_id = biz and kind = 'identity'), 'passed', 'ID matches the profile');
+  insert into t_results (step, ok, detail) values ('the team passes a check with a note',
+    c.status = 'passed' and c.review_note = 'ID matches the profile' and c.reviewed_by = '44444444-4444-4444-4444-444444444444' and c.reviewed_at is not null, c.status);
+  insert into public.business_checks (business_id, kind, status, note) values (biz, 'address', 'passed', 'Seen on a visit'), (biz, 'references', 'passed', 'Two customers called back');
+  perform public.admin_set_business_tier(biz, 'verified');
+  insert into t_results (step, ok, detail) select 'Verified is granted once identity, address and references pass', tier = 'verified', tier from public.businesses where id = biz;
+  begin
+    perform public.admin_set_business_tier(biz, 'guaranteed');
+    insert into t_results (step, ok, detail) values ('Guaranteed still needs competence', false, 'granted');
+  exception when others then
+    insert into t_results (step, ok, detail) values ('Guaranteed still needs competence', sqlerrm like '%competence%', sqlerrm);
+  end;
+  select coalesce(sum(l.debit - l.credit), 0) into held from public.ledger_lines l join public.ledger_accounts a on a.id = l.account_id where a.business_id = biz and a.code = '1200';
+  insert into t_results (step, ok, detail) values ('reClain holds the online payment less its fee', held = 45000, held::text);
+  p := public.admin_record_payout(biz, held, current_date - 7, current_date, 'MP-TEST-1');
+  select coalesce(sum(l.debit - l.credit), 0) into held from public.ledger_lines l join public.ledger_accounts a on a.id = l.account_id where a.business_id = biz and a.code = '1200';
+  select coalesce(sum(l.debit - l.credit), 0) into momo from public.ledger_lines l join public.ledger_accounts a on a.id = l.account_id where a.business_id = biz and a.code = '1010';
+  insert into t_results (step, ok, detail) values ('a payout clears what reClain holds and lands in mobile money', held = 0 and momo = 45000 and p.amount = 45000 and p.reference = 'MP-TEST-1', held::text || ' held, ' || momo::text || ' momo');
+exception when others then
+  insert into t_results (step, ok, detail) values ('the team section', false, sqlerrm);
+end $$;
+reset role;
+
+-- The owner sees the payout and the team's note, under RLS.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
+insert into t_results (step, ok, detail) select 'owner sees the payout and the passed check', (select count(*) from public.payouts where reference = 'MP-TEST-1') = 1 and (select count(*) from public.business_checks where status = 'passed') = 3, (select count(*) from public.business_checks where status = 'passed')::text;
 reset role;
 
 -- ---------- a live business moving into Security goes back for review ----------
