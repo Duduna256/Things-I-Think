@@ -41,7 +41,7 @@ import {
   resourceUnitsInUse,
 } from "./demo-store";
 
-import { demoBooks } from "./demo-books";
+import { demoBooks, postBookingTransition } from "./demo-books";
 import { demoCapacity } from "./demo-capacity";
 import { demoJobs } from "./demo-jobs";
 import { demoVerification } from "./demo-verification";
@@ -249,9 +249,11 @@ export const demoSource: DataSource = {
     if (by === "customer" && b.startsAt <= now()) {
       throw new DataError("invalid", "This booking has already started. Call the venue if something is wrong.");
     }
+    const before = { ...b };
     b.status = "cancelled";
     b.cancelledAt = now();
     b.cancelledBy = by;
+    postBookingTransition(before, b); // the books, as the bookings trigger would
     return hydrate(b);
   },
   async createReview(input) {
@@ -462,12 +464,14 @@ export const demoSource: DataSource = {
     if (closed.includes(b.status) && status !== b.status) throw new DataError("invalid", "This booking is already closed.");
     if (status === "confirmed" && b.status !== "pending_payment") throw new DataError("invalid", "Only an unpaid booking can be confirmed.");
     if ((status === "completed" || status === "no_show") && b.startsAt > now()) throw new DataError("invalid", "This booking hasn't started yet.");
+    const before = { ...b };
     b.status = status;
     if (status === "cancelled") {
       b.cancelledAt = now();
       b.cancelledBy = db().businesses.some(x => x.id === b.businessId && x.ownerId === user.id) ? "venue" : "admin";
     }
     if (status === "confirmed") b.expiresAt = null;
+    postBookingTransition(before, b); // the books, as the bookings trigger would
     return hydrate(b);
   },
   async markCashPaid(id) {
@@ -476,7 +480,9 @@ export const demoSource: DataSource = {
     if (!owns(user, b.businessId)) throw new DataError("not_found", "Booking not found.");
     if (b.paymentMethod !== "cash") throw new DataError("invalid", "Only cash bookings are marked paid by hand.");
     if (b.status === "cancelled") throw new DataError("invalid", "This booking was cancelled.");
+    const before = { ...b };
     b.paymentStatus = "paid";
+    postBookingTransition(before, b); // the books, as the bookings trigger would
     return hydrate(b);
   },
 
@@ -527,6 +533,7 @@ export const demoSource: DataSource = {
       // The same answer again: nothing to do.
       if (p.status === input.status) return { booking: hydrate(b), becamePaid: false };
       const wasPaid = b.paymentStatus === "paid";
+      const before = { ...b };
       const otherWaiting = db().payments.some(x => x.bookingId === b.id && x.id !== p.id && x.status === "pending");
       p.status = input.status;
       p.providerRef = input.providerRef || p.providerRef;
@@ -547,6 +554,7 @@ export const demoSource: DataSource = {
         }
       }
       if (input.status === "paid") b.expiresAt = null;
+      postBookingTransition(before, b); // the books, as the bookings trigger would
       return { booking: hydrate(b), becamePaid: input.status === "paid" && !wasPaid && b.status === "confirmed" };
     },
     async listRemindersDue(fromIso, toIso) {
