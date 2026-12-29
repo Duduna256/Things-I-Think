@@ -5,6 +5,7 @@ import "server-only";
 // (admin_record_payout). Entries are never edited or removed.
 
 import {
+  balanceOf,
   CHART,
   bookingPostings,
   isBalanced,
@@ -14,6 +15,7 @@ import {
   spendProblem,
   type Posting,
 } from "../books";
+import { ugx } from "../format";
 import { localParts, todayLocal } from "../time";
 import type { EntryKind, LedgerAccount, LedgerEntry, Payout } from "../types";
 import { db, me, newId, now, owns, type StoredBooking } from "./demo-store";
@@ -75,14 +77,13 @@ export function postBookingTransition(before: Pick<BookingState, "status" | "pay
 
 // ---------- Sample books ----------
 
-const seeded = new Set<string>();
-
 // The first time a business's books are read, its sample bookings post the entries they would
 // have posted as they happened, so the Money page isn't empty. Live changes after that go
-// through postBookingTransition like any other booking.
+// through postBookingTransition like any other booking. The flag sits on the store, which
+// outlives this module in dev (hot reloads), so the samples never post twice.
 export function ensureSampleBooks(businessId: string): void {
-  if (seeded.has(businessId)) return;
-  seeded.add(businessId);
+  if (db().booksSeeded.includes(businessId)) return;
+  db().booksSeeded.push(businessId);
   ensureLedger(businessId);
   const today = todayLocal();
   const day = (iso: string) => localParts(iso).date;
@@ -159,7 +160,9 @@ export const demoBooks: BooksSource = {
       .map(p => ({ ...p }));
   },
 
-  // admin_record_payout(): reClain sent the business the online money it held. Admins only.
+  // admin_record_payout(): reClain sent the business the online money it held. Admins only, and
+  // never more than the books say is held: checked here against the store, like the database
+  // checks under a row lock, so two admins can't pay the same money out twice.
   async adminRecordPayout(input) {
     const user = await me();
     if (!user.isAdmin) throw new DataError("forbidden", "Admins only.");
@@ -170,6 +173,11 @@ export const demoBooks: BooksSource = {
       throw new DataError("invalid", "Pick the period this payout covers, with the end on or after the start.");
     }
     ensureSampleBooks(input.businessId);
+    const held = balanceOf(
+      db().entries.filter(e => e.businessId === input.businessId),
+      ["1200"],
+    );
+    if (input.amount > held) throw new DataError("invalid", `reClain holds only ${ugx(held)} for this business.`);
     const payout: Payout = {
       id: newId("po"),
       businessId: input.businessId,

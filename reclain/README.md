@@ -1,7 +1,7 @@
 # reClain Services
 
 Everyday services in Kampala, booked in seconds: home cleaning, laundry, repairs, hair and
-barbers, massage, nails, licensed security and more. Pay with MTN MoMo, Airtel Money, card or
+barbers, massage, nails, security from registered firms and more. Pay with MTN MoMo, Airtel Money, card or
 cash. (Said "reclaim".)
 
 It is two apps on one database:

@@ -46,13 +46,14 @@ test("each tier needs the one below plus its own checks", () => {
   assert.equal(tierNeeding("identity"), "verified");
 });
 
-// What admin_set_business_tier in migration 20261016000013 demands. The app must ask for at
-// least this much, or it would offer a tier the database then refuses.
+// What admin_set_business_tier demands (migration 20261016000013, with Certified's list from
+// 20261016000014). The app must ask for at least this much, or it would offer a tier the
+// database then refuses.
 const SQL_NEEDS: Record<BusinessTier, (security: boolean) => CheckKind[]> = {
   registered: () => [],
   verified: () => ["identity", "references", "address"],
   guaranteed: s => ["identity", "references", "address", "competence", ...(s ? (["registration"] as CheckKind[]) : [])],
-  certified: s => ["identity", "references", "address", "competence", "certification", ...(s ? (["registration"] as CheckKind[]) : [])],
+  certified: () => ["identity", "references", "address", "competence", "registration", "certification"],
 };
 
 test("the app never allows a tier the database would refuse", () => {
@@ -118,14 +119,25 @@ test("nextStep says what to send, what is waiting, and when the team has the bal
 
   const security = nextStep("verified", passed("identity", "address", "references"), { security: true });
   assert.deepEqual(security.send, ["competence", "registration"]);
+
+  // The checks allow less than the badge held: work to keep it, not to climb past it.
+  const keep = nextStep("guaranteed", passed("identity", "address", "references", "competence"), { security: true });
+  assert.equal(keep.tier, "guaranteed");
+  assert.deepEqual(keep.send, ["registration"]);
+  assert.match(keep.text, /^Send: .* to keep Guaranteed\.$/);
+  const keepAgain = nextStep("verified", [...passed("identity", "address"), check("references", "failed")]);
+  assert.equal(keepAgain.tier, "verified");
+  assert.equal(keepAgain.text, "Send again: references to keep Verified.");
 });
 
 test("badges never claim more than the checks behind them", () => {
-  assert.equal(badgeFor("verified").meaning, "Verified: ID, address and references checked by reClain");
+  assert.equal(badgeFor("verified").meaning, "ID, address and references checked by reClain");
   assert.equal(badgeFor("registered").meaning, "Registered on reClain");
   assert.match(badgeFor("registered").promise, /haven't checked/);
   assert.match(badgeFor("guaranteed").promise, /stands behind the job/);
-  assert.match(badgeFor("certified").meaning, /^Certified:/);
+  assert.match(badgeFor("certified").meaning, /^Guaranteed, registered/);
+  // The badge itself shows the label, so the meaning next to it doesn't say it again.
+  for (const tier of TIERS) assert.ok(!badgeFor(tier).meaning.startsWith(badgeFor(tier).label + ":"), `${tier} meaning repeats its label`);
   for (const tier of TIERS) assert.equal(badgeFor(tier).tier, tier);
   // Every kind has words for the owner.
   for (const kind of CHECK_KIND_ORDER) {

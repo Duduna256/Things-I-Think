@@ -83,12 +83,16 @@ files (`demo-*.ts` and `supabase-*.ts`) and a tab in reClain Business.
 - **Money and books** (`20261016000012`): a small double-entry ledger per business. A trigger on
   `bookings` posts the entries itself: income when a job is completed, a receipt into cash or
   into "held by reClain" when it is paid, the platform fee out of the held money, a refund when
-  a paid booking is cancelled. Owners record their own spending; admins record payouts. The
-  Money tab shows the month and a printable statement. Nobody writes ledger rows directly.
+  a paid booking is cancelled. Owners record their own spending; admins record payouts, never
+  more than is held (checked under a row lock in `admin_record_payout()`, `20261016000015`).
+  The Money tab shows the month and a printable statement. Nobody writes ledger rows directly.
 - **Verification tiers** (`20261016000013`): registered, verified, guaranteed, certified. Owners
   send evidence for each check (ID, address, references, competence, registration,
   certification) into the private `verification` bucket; admins pass or fail it and grant the
-  tier the passed checks allow. The badge copy says only what was actually checked.
+  tier the passed checks allow. Certified needs the registration check for every business
+  (`20261016000014`), and a security firm goes live only once its registration check has
+  passed, whether the team approves it (`20261016000015`) or, with approval switched off, the
+  owner publishes it (`20261016000016`). The badge copy says only what was actually checked.
 
 ## The rules every screen follows
 

@@ -13,12 +13,16 @@ export const FIRST_MONTH = "2020-01";
 
 export const monthOf = (date: string) => date.slice(0, 7);
 
+// Why a ?month= value was dropped: it hasn't happened yet, or it isn't a month we can show.
+export type MonthRefused = "future" | "invalid" | null;
+
 // The ?month= value: this month unless a real, past-or-present month was asked for.
-// `refused` says the asked-for month was dropped (a future month, or not a month at all).
-export function parseMonthParam(raw: unknown, thisMonth: string): { month: string; refused: boolean } {
-  if (raw === undefined || raw === null || raw === "") return { month: thisMonth, refused: false };
-  if (typeof raw !== "string" || !MONTH.test(raw) || raw > thisMonth || raw < FIRST_MONTH) return { month: thisMonth, refused: true };
-  return { month: raw, refused: false };
+// `refused` says why the asked-for month was dropped, or null when it was used.
+export function parseMonthParam(raw: unknown, thisMonth: string): { month: string; refused: MonthRefused } {
+  if (raw === undefined || raw === null || raw === "") return { month: thisMonth, refused: null };
+  if (typeof raw !== "string" || !MONTH.test(raw) || raw < FIRST_MONTH) return { month: thisMonth, refused: "invalid" };
+  if (raw > thisMonth) return { month: thisMonth, refused: "future" };
+  return { month: raw, refused: null };
 }
 
 export function shiftMonth(month: string, by: number): string {
@@ -136,7 +140,7 @@ export function describeEntry(e: LedgerEntry): { what: string; note: string } {
     case "refund":
       return { what: KIND_LABEL.refund, note: memo };
     case "payout":
-      return { what: KIND_LABEL.payout, note: `${memo}${e.reference ? ` (ref ${e.reference})` : ""}. Moved from held by reClain to mobile money.` };
+      return { what: KIND_LABEL.payout, note: `${memo}${e.reference ? ` (ref ${e.reference})` : ""}. ${ugxPlain(amount)} moved from held by reClain to mobile money.` };
     case "money_in":
       return { what: KIND_LABEL.money_in, note: [memo, fromName(e.lines) && `into ${fromName(e.lines)}`].filter(Boolean).join(", ") };
     case "wage":
@@ -156,7 +160,9 @@ function ugxPlain(amount: number): string {
 
 // The month's statement: every entry with what came in and went out of the money accounts
 // (cash, mobile money, held by reClain) and the running balance after each. Rows that move no
-// money (earned, still owed) show 0 in and out and carry the amount in their note.
+// money (earned, still owed) and rows that only move it between the owner's own money accounts
+// (a payout: held by reClain becomes mobile money) show 0 in and out and carry the amount in
+// their note, so the totals mean money that entered or left the business.
 export function statement(entries: LedgerEntry[], month: string): Statement {
   const { from } = monthRange(month);
   const opening = balanceOf(
@@ -168,8 +174,11 @@ export function statement(entries: LedgerEntry[], month: string): Statement {
   let totalOut = 0;
   const rows: StatementRow[] = sortEntries(entries.filter(e => inMonth(e, month))).map(e => {
     const money = onCodes(e.lines, MONEY_CODES);
-    const inn = sum(money, l => l.debit);
-    const out = sum(money, l => l.credit);
+    const moneyIn = sum(money, l => l.debit);
+    const moneyOut = sum(money, l => l.credit);
+    const transfer = moneyIn > 0 && moneyIn === moneyOut; // between the owner's own money accounts
+    const inn = transfer ? 0 : moneyIn;
+    const out = transfer ? 0 : moneyOut;
     balance += inn - out;
     totalIn += inn;
     totalOut += out;

@@ -4,7 +4,7 @@ import { SECURITY_CATEGORY } from "@shared/config/site";
 import { TierBadge } from "@shared/components/TierBadge";
 import { Icon } from "@shared/components/Icon";
 import { data } from "@shared/lib/data";
-import { badgeFor, CHECK_KINDS, checkState, newRequirementsFor, nextStep, TIERS, tierAbove, tierStanding } from "@shared/lib/verification/rules";
+import { badgeFor, CHECK_KINDS, checkState, missingFor, newRequirementsFor, nextStep, TIERS, tierAbove, tierStanding } from "@shared/lib/verification/rules";
 import { VerificationChecks } from "@/components/verification/VerificationChecks";
 import { getDashboardDetail } from "../../_lib/context";
 
@@ -18,6 +18,11 @@ export default async function VerificationPage() {
   const badge = badgeFor(detail.tier);
   const step = nextStep(detail.tier, checks, { security });
   const standing = tierStanding(detail.tier, checks, { security });
+  // When the checks on file allow less than the badge held: a check failed, or one was never
+  // sent (moving into Security adds registration to Guaranteed).
+  const shortfall = missingFor(detail.tier, checks, { security });
+  const shortfallFailed = shortfall.some(k => checkState(byKind.get(k)) === "failed");
+  const shortfallWaiting = shortfall.length > 0 && shortfall.every(k => checkState(byKind.get(k)) === "waiting");
 
   return (
     <>
@@ -45,7 +50,13 @@ export default async function VerificationPage() {
         {standing === "allows_less" && (
           <p className="notice notice-warn ver-notice" role="status">
             <Icon name="alert" />
-            <span>A check behind your badge needs another look. Your badge stays while you send it again; the team may move it down if it isn&apos;t sorted.</span>
+            <span>
+              {shortfallWaiting
+                ? "A check behind your badge is with the team. Your badge stays while they review it."
+                : shortfallFailed
+                  ? "A check behind your badge needs another look. Your badge stays while you send it again; the team may move it down if it isn't sorted."
+                  : "Your badge now needs a check you haven't sent yet. Your badge stays while you send it; the team may move it down if it isn't sorted."}
+            </span>
           </p>
         )}
       </section>

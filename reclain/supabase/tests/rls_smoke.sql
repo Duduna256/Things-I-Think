@@ -1,6 +1,6 @@
 -- Smoke test for Row Level Security and the booking functions.
 -- Paste the whole file into the Supabase SQL editor and run it in one go.
--- It ends by raising an error whose message lists the results: every "ok" should be true (63 checks).
+-- It ends by raising an error whose message lists the results: every "ok" should be true (69 checks).
 -- Because it all runs as one transaction, that final error rolls everything back.
 
 create temp table t_results (n serial, step text, ok boolean, detail text);
@@ -15,6 +15,9 @@ values
   ('33333333-3333-3333-3333-333333333333', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@test.reclain', '', now(), '{"full_name":"Owner Test"}', now(), now());
 
 update public.businesses set owner_id = '33333333-3333-3333-3333-333333333333' where slug = 'braid-republic';
+-- Start the Braid Republic from scratch on the badge ladder (the seed gives it sample checks and Verified).
+update public.businesses set tier = 'registered' where slug = 'braid-republic';
+delete from public.business_checks where business_id = (select id from public.businesses where slug = 'braid-republic');
 
 -- Next week's Tuesday at 10:00 in Kampala, and the cornrows service (90 min).
 create temp table t_ctx as
@@ -165,6 +168,13 @@ do $$ begin
   insert into t_results (step, ok, detail) values ('owner cannot write ledger entries directly', false, 'inserted');
 exception when others then
   insert into t_results (step, ok, detail) values ('owner cannot write ledger entries directly', true, sqlerrm);
+end $$;
+do $$ begin
+  perform public.post_entry((select biz from t_ctx), null, 'money_in', 'free money', current_date, null,
+    '[{"code":"1200","debit":50000000},{"code":"3000","credit":50000000}]'::jsonb);
+  insert into t_results (step, ok, detail) values ('post_entry() cannot be called from outside', false, 'posted');
+exception when others then
+  insert into t_results (step, ok, detail) values ('post_entry() cannot be called from outside', sqlstate = '42501', sqlerrm);
 end $$;
 reset role;
 -- The appointment happens: move booking 1 into the past.
@@ -363,6 +373,47 @@ exception when others then
 end $$;
 reset role;
 
+-- ---------- a payment that lands too late ----------
+-- The hold expired and someone else took the slot: the booking stays cancelled, the money is
+-- received and refunded in the same breath, and nothing is counted as held.
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"22222222-2222-2222-2222-222222222222","role":"authenticated"}', true);
+do $$ declare b public.bookings; begin
+  b := public.create_booking((select biz from t_ctx), array[(select svc from t_ctx)], (select aisha from t_ctx), (select slot from t_ctx) + interval '2 days', 'venue', '', '', 'Ivan Test', '0772000002', 'mtn');
+  perform set_config('test.late', b.id::text, false);
+exception when others then
+  insert into t_results (step, ok, detail) values ('a payment that lands after the slot was lost is received and refunded, nothing held', false, 'setup: ' || sqlerrm);
+end $$;
+reset role;
+update public.bookings set status = 'cancelled', cancelled_by = 'expired', cancelled_at = now(), expires_at = now() - interval '1 minute' where id = current_setting('test.late')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"11111111-1111-1111-1111-111111111111","role":"authenticated"}', true);
+do $$ begin
+  perform public.create_booking((select biz from t_ctx), array[(select svc from t_ctx)], (select aisha from t_ctx), (select slot from t_ctx) + interval '2 days', 'venue', '', '', 'Grace Test', '0772123456', 'cash');
+exception when others then
+  insert into t_results (step, ok, detail) values ('a payment that lands after the slot was lost is received and refunded, nothing held', false, 'setup 2: ' || sqlerrm);
+end $$;
+reset role;
+set local role service_role;
+select set_config('request.jwt.claims', '{"role":"service_role"}', true);
+insert into public.payments (booking_id, provider, method, amount, msisdn, tx_ref)
+select id, 'mock', 'mtn', total, '772000002', 'TEST-TX-2' from public.bookings where id = current_setting('test.late')::uuid;
+do $$ declare r record; begin
+  select * into r from public.record_payment_result('TEST-TX-2', 'paid', 'MOCK-2', 40000, '{}');
+  insert into t_results (step, ok, detail)
+  select 'a payment that lands after the slot was lost is received and refunded, nothing held',
+    b.status = 'cancelled' and b.payment_status = 'paid'
+    and (select count(*) from public.ledger_entries e where e.booking_id = b.id and e.kind = 'receipt') = 1
+    and (select count(*) from public.ledger_entries e where e.booking_id = b.id and e.kind = 'refund') = 1
+    and coalesce((select sum(l.debit - l.credit) from public.ledger_entries e join public.ledger_lines l on l.entry_id = e.id join public.ledger_accounts a on a.id = l.account_id
+                   where e.booking_id = b.id and a.code = '1200'), 0) = 0,
+    b.status || '/' || b.payment_status || ', ' || coalesce((select string_agg(e.kind, ',' order by e.kind) from public.ledger_entries e where e.booking_id = b.id), 'no entries')
+    from public.bookings b where b.id = current_setting('test.late')::uuid;
+exception when others then
+  insert into t_results (step, ok, detail) values ('a payment that lands after the slot was lost is received and refunded, nothing held', false, sqlerrm);
+end $$;
+reset role;
+
 -- ---------- the team: reviews checks, grants a badge, pays out ----------
 -- A fourth person, on the reClain team.
 insert into auth.users (id, instance_id, aud, role, email, encrypted_password, email_confirmed_at, raw_user_meta_data, created_at, updated_at)
@@ -377,7 +428,7 @@ do $$ declare b public.bookings; begin
   b := public.set_booking_status(current_setting('test.paid_online')::uuid, 'completed');
   insert into t_results (step, ok, detail)
   select 'completing a paid online booking posts income and the 10% fee',
-    count(*) filter (where e.kind = 'income') = 1 and count(*) filter (where e.kind = 'fee') = 1
+    count(distinct e.id) filter (where e.kind = 'income') = 1 and count(distinct e.id) filter (where e.kind = 'fee') = 1
     and coalesce(sum(l.debit) filter (where e.kind = 'fee' and a.code = '5000'), 0) = round(b.total * 10 / 100.0)
     and coalesce(sum(l.credit) filter (where e.kind = 'fee' and a.code = '1200'), 0) = round(b.total * 10 / 100.0),
     count(*)::text || ' lines, total ' || b.total::text
@@ -415,6 +466,12 @@ do $$ declare c public.business_checks; biz uuid := (select biz from t_ctx); p p
   select coalesce(sum(l.debit - l.credit), 0) into held from public.ledger_lines l join public.ledger_accounts a on a.id = l.account_id where a.business_id = biz and a.code = '1200';
   select coalesce(sum(l.debit - l.credit), 0) into momo from public.ledger_lines l join public.ledger_accounts a on a.id = l.account_id where a.business_id = biz and a.code = '1010';
   insert into t_results (step, ok, detail) values ('a payout clears what reClain holds and lands in mobile money', held = 0 and momo = 45000 and p.amount = 45000 and p.reference = 'MP-TEST-1', held::text || ' held, ' || momo::text || ' momo');
+  begin
+    perform public.admin_record_payout(biz, 1, current_date - 7, current_date, 'MP-TEST-2');
+    insert into t_results (step, ok, detail) values ('a payout beyond what reClain holds is refused', false, 'recorded');
+  exception when others then
+    insert into t_results (step, ok, detail) values ('a payout beyond what reClain holds is refused', sqlerrm like 'reClain holds only UGX 0 %', sqlerrm);
+  end;
 exception when others then
   insert into t_results (step, ok, detail) values ('the team section', false, sqlerrm);
 end $$;
@@ -434,6 +491,37 @@ do $$ begin
   insert into t_results (step, ok, detail) select 'moving a live business into Security sends it back for review', status = 'pending', status::text from public.businesses where slug = 'braid-republic';
 exception when others then
   insert into t_results (step, ok, detail) values ('moving a live business into Security sends it back for review', false, sqlerrm);
+end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}', true);
+do $$ begin
+  perform public.admin_set_business_status((select biz from t_ctx), 'published');
+  insert into t_results (step, ok, detail) values ('a security firm is not approved without a passed registration check', false, 'approved');
+exception when others then
+  insert into t_results (step, ok, detail) values ('a security firm is not approved without a passed registration check', sqlerrm like '%registration%', sqlerrm);
+end $$;
+reset role;
+-- Nor can the owner publish it themselves when approval is switched off.
+update public.app_settings set value = 'false' where key = 'require_business_approval';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"33333333-3333-3333-3333-333333333333","role":"authenticated"}', true);
+do $$ begin
+  update public.businesses set status = 'published' where slug = 'braid-republic';
+  insert into t_results (step, ok, detail) values ('with approval off, a security firm still cannot publish itself unregistered', false, 'published');
+exception when others then
+  insert into t_results (step, ok, detail) values ('with approval off, a security firm still cannot publish itself unregistered', sqlerrm like '%registration%', sqlerrm);
+end $$;
+reset role;
+update public.app_settings set value = 'true' where key = 'require_business_approval';
+set local role authenticated;
+select set_config('request.jwt.claims', '{"sub":"44444444-4444-4444-4444-444444444444","role":"authenticated"}', true);
+do $$ declare biz uuid := (select biz from t_ctx); b public.businesses; begin
+  insert into public.business_checks (business_id, kind, status, note) values (biz, 'registration', 'passed', 'URSB certificate seen');
+  b := public.admin_set_business_status(biz, 'published');
+  insert into t_results (step, ok, detail) values ('once registration has passed, the team approves it', b.status = 'published', b.status::text);
+exception when others then
+  insert into t_results (step, ok, detail) values ('once registration has passed, the team approves it', false, sqlerrm);
 end $$;
 reset role;
 

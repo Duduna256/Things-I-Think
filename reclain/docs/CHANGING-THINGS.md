@@ -21,8 +21,8 @@ Config lives in `packages/shared/src/config/` and is used by both apps.
 | Add or rename a category or an area | Supabase → Table editor → `categories` / `areas` |
 | Feature a venue on the homepage | Supabase → `businesses` → set `is_featured` to true |
 | Make someone an admin | Supabase → `profiles` → set `is_admin` to true for their row |
-| Give a business a tier by hand | reClain Business → `/admin/verification` (never the table: the tier column is pinned) |
-| Publish new businesses without review | `businessApproval: false` in `config/features.ts` **and** `require_business_approval` in the database (see below) |
+| Give a business a tier by hand | reClain Business → `/admin/verification` (not the table: editing the column there skips the checks `admin_set_business_tier` enforces) |
+| Publish new businesses without review | `businessApproval: false` in `config/features.ts` **and** `require_business_approval` in the database (see below). Security firms still wait for a passed registration check. |
 
 ### Settings that live in two places
 

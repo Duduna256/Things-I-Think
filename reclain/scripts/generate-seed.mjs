@@ -51,6 +51,23 @@ const needs = seed.businesses.flatMap(b => b.services.flatMap(s => (s.resources 
 ])));
 if (needs.length) out.push(upsert("service_resources", ["service_id", "resource_id", "quantity"], needs, "service_id, resource_id", ["quantity"]));
 
+// Sample badges, matching the demo (demo-store SAMPLE_TIERS, demo-verification SEEDS): the checks
+// each tier needs are on file as passed, so a sample security firm is listed the way the rules
+// demand. Re-running never overwrites a tier the team has since changed or a check they reviewed.
+const SAMPLE_TIERS = { "braid-republic": "verified", kneaded: "certified", guardline: "guaranteed" };
+const SAMPLE_CHECKS = {
+  "braid-republic": ["identity", "address", "references"],
+  guardline: ["identity", "address", "references", "competence", "registration"],
+  kneaded: ["identity", "address", "references", "competence", "registration", "certification"],
+};
+const checkCols = ["id", "business_id", "kind", "status", "note", "submitted_at", "reviewed_at", "review_note"];
+out.push(upsert("business_checks", checkCols, Object.entries(SAMPLE_CHECKS).flatMap(([slug, kinds]) => kinds.map((kind, i) => [
+  id(`chk:${slug}:${kind}`), id("biz:" + slug), q(kind), "'passed'", "''", `now() - interval '${60 - i} days'`, `now() - interval '${59 - i} days'`, q("Checked and matches the page."),
+])), "business_id, kind", []));
+for (const [slug, tier] of Object.entries(SAMPLE_TIERS)) {
+  out.push(`update public.businesses set tier = ${q(tier)} where slug = ${q(slug)} and tier = 'registered';`);
+}
+
 // Sample reviews don't touch the rating counters (the seed already sets them).
 out.push("alter table public.reviews disable trigger reviews_rating;");
 out.push(upsert("reviews", ["id", "business_id", "rating", "title", "body", "author_name", "author_area", "is_sample"],

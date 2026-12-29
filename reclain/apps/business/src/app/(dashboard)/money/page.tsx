@@ -37,7 +37,9 @@ export default async function MoneyPage({ searchParams }: Props) {
     { label: "reClain fees", amount: sum.fees, note: "Taken out of online payments once the job is done." },
     { label: "Spent", amount: sum.spent, note: "Wages, supplies, transport, rent and the rest." },
     { label: "Net for the month", amount: sum.net, note: "Earned, less fees and spending." },
-    { label: "reClain owes you", amount: sum.held, note: "held by reClain until your payout", money: true },
+    month === thisMonth
+      ? { label: "reClain owes you", amount: sum.held, note: "held by reClain until your payout", money: true }
+      : { label: "Held at month end", amount: sum.held, note: `what reClain held for you on ${formatDate(to)}`, money: true },
   ];
 
   return (

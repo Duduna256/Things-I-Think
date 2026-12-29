@@ -62,6 +62,7 @@ export interface Store {
   accounts: LedgerAccount[];
   entries: LedgerEntry[];
   payouts: Payout[];
+  booksSeeded: string[]; // businesses whose sample bookings have posted their history
   // Verification (mirrors business_checks).
   checks: BusinessCheck[];
 }
@@ -112,6 +113,7 @@ export function buildStore(): Store {
     accounts: [],
     entries: [],
     payouts: [],
+    booksSeeded: [],
     checks: [],
   };
   for (const b of seed.businesses) {

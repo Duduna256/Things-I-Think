@@ -193,3 +193,22 @@ test("isBalanced wants equal debits and credits, something on each line, and no 
     false,
   );
 });
+
+test("a payment that lands after the booking expired and lost its slot is received and refunded at once", () => {
+  const late = bookingPostings(booking({ status: "cancelled" }), booking({ status: "cancelled", paymentStatus: "paid" }));
+  assert.deepEqual(
+    late.map(p => p.kind),
+    ["receipt", "refund"],
+  );
+  assert.deepEqual(late[0].lines, [
+    { code: "1200", debit: 40000, credit: 0 },
+    { code: "1100", debit: 0, credit: 40000 },
+  ]);
+  assert.deepEqual(late[1].lines, [
+    { code: "1100", debit: 40000, credit: 0 },
+    { code: "1200", debit: 0, credit: 40000 },
+  ]);
+  // Nothing posts twice, and a later change to the same cancelled, paid booking posts nothing.
+  assert.deepEqual(bookingPostings(booking({ status: "cancelled" }), booking({ status: "cancelled", paymentStatus: "paid" }), { posted: ["receipt", "refund"] }), []);
+  assert.deepEqual(bookingPostings(booking({ status: "cancelled", paymentStatus: "paid" }), booking({ status: "cancelled", paymentStatus: "paid" })), []);
+});

@@ -174,14 +174,16 @@ export interface NextStep {
   text: string; // one or two plain sentences
 }
 
-// What the owner should do next to climb one tier.
+// What the owner should do next: climb one tier, or, when the checks on file no longer back
+// the badge they hold (a check failed, or moving into Security added one), keep it.
 export function nextStep(tier: BusinessTier, checks: CheckLike[], opts: { security?: boolean } = {}): NextStep {
   const allowed = highestTierAllowed(checks, opts);
   // Granted below what the checks allow: nothing to send, the team moves the badge.
   if (tierAbove(allowed, tier)) {
     return { tier: allowed, send: [], waiting: [], text: `Your checks already allow ${badgeFor(allowed).label}. The team is updating your badge.` };
   }
-  const next = TIERS[TIERS.indexOf(tier) + 1];
+  const keeping = tierAbove(tier, allowed);
+  const next = keeping ? tier : TIERS[TIERS.indexOf(tier) + 1];
   if (!next) return { tier: null, send: [], waiting: [], text: "You're at the top of the ladder. Keep your details up to date and we'll be in touch if a check needs refreshing." };
   const byKind = new Map(checks.map(c => [c.kind, c]));
   const missing = missingFor(next, checks, opts);
@@ -197,13 +199,13 @@ export function nextStep(tier: BusinessTier, checks: CheckLike[], opts: { securi
   const names = kindWords(send);
   const resend = send.filter(k => checkState(byKind.get(k)) === "failed");
   const verb = resend.length === send.length ? "Send again" : "Send";
-  return { tier: next, send, waiting, text: `${verb}: ${names} to reach ${label}.` };
+  return { tier: next, send, waiting, text: `${verb}: ${names} to ${keeping ? "keep" : "reach"} ${label}.` };
 }
 
 export interface Badge {
   tier: BusinessTier;
   label: string; // "Verified"
-  meaning: string; // one line a customer reads next to the badge
+  meaning: string; // one line a customer reads next to the badge (the badge shows the label, so this doesn't repeat it)
   promise: string; // a sentence or two, for the owner and the venue page
 }
 
@@ -221,14 +223,14 @@ export function badgeFor(tier: BusinessTier): Badge {
       return {
         tier,
         label: "Verified",
-        meaning: "Verified: ID, address and references checked by reClain",
+        meaning: "ID, address and references checked by reClain",
         promise: "reClain has seen the owner's ID, confirmed where they work from and spoken to their customer references.",
       };
     case "guaranteed":
       return {
         tier,
         label: "Guaranteed",
-        meaning: "Guaranteed: verified, and reClain has seen their work",
+        meaning: "Verified, and reClain has seen their work",
         promise:
           "Everything in Verified, plus reClain has seen their work (a trial job or portfolio, with customer references). reClain stands behind the job: if it goes wrong, we help put it right.",
       };
@@ -236,7 +238,7 @@ export function badgeFor(tier: BusinessTier): Badge {
       return {
         tier,
         label: "Certified",
-        meaning: "Certified: guaranteed, registered and holds a trade certificate",
+        meaning: "Guaranteed, registered and holds a trade certificate",
         promise: "Everything in Guaranteed, plus a registered company or trading licence and a trade certificate or professional body membership, all checked by reClain.",
       };
   }

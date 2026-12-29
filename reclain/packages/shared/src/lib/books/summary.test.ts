@@ -48,15 +48,16 @@ function sample(): LedgerEntry[] {
 }
 
 test("month parsing: this month by default, past months allowed, future and junk refused", () => {
-  assert.deepEqual(parseMonthParam(undefined, "2030-01"), { month: "2030-01", refused: false });
-  assert.deepEqual(parseMonthParam("", "2030-01"), { month: "2030-01", refused: false });
-  assert.deepEqual(parseMonthParam("2029-11", "2030-01"), { month: "2029-11", refused: false });
-  assert.deepEqual(parseMonthParam("2030-01", "2030-01"), { month: "2030-01", refused: false });
-  assert.deepEqual(parseMonthParam("2030-02", "2030-01"), { month: "2030-01", refused: true });
-  assert.deepEqual(parseMonthParam("2030-13", "2030-01"), { month: "2030-01", refused: true });
-  assert.deepEqual(parseMonthParam("2019-12", "2030-01"), { month: "2030-01", refused: true });
-  assert.deepEqual(parseMonthParam(["2029-11"], "2030-01"), { month: "2030-01", refused: true });
-  assert.deepEqual(parseMonthParam("last month", "2030-01"), { month: "2030-01", refused: true });
+  assert.deepEqual(parseMonthParam(undefined, "2030-01"), { month: "2030-01", refused: null });
+  assert.deepEqual(parseMonthParam("", "2030-01"), { month: "2030-01", refused: null });
+  assert.deepEqual(parseMonthParam("2029-11", "2030-01"), { month: "2029-11", refused: null });
+  assert.deepEqual(parseMonthParam("2030-01", "2030-01"), { month: "2030-01", refused: null });
+  assert.deepEqual(parseMonthParam("2030-02", "2030-01"), { month: "2030-01", refused: "future" });
+  assert.deepEqual(parseMonthParam("2031-01", "2030-01"), { month: "2030-01", refused: "future" });
+  assert.deepEqual(parseMonthParam("2030-13", "2030-01"), { month: "2030-01", refused: "invalid" });
+  assert.deepEqual(parseMonthParam("2019-12", "2030-01"), { month: "2030-01", refused: "invalid" });
+  assert.deepEqual(parseMonthParam(["2029-11"], "2030-01"), { month: "2030-01", refused: "invalid" });
+  assert.deepEqual(parseMonthParam("last month", "2030-01"), { month: "2030-01", refused: "invalid" });
 });
 
 test("month arithmetic crosses years and knows February", () => {
@@ -118,12 +119,18 @@ test("the statement runs a balance over cash, mobile money and held money, never
   assert.ok(earned.every(r => r.in === 0 && r.out === 0));
   assert.match(earned[0].note, /UGX 40,000 earned/);
   assert.equal(earned[0].what, "Earned");
-  // A payout moves money between two of the owner's accounts: in and out, balance unchanged.
+  // A payout moves money between two of the owner's accounts: nothing in or out, balance
+  // unchanged, the amount in the note, and the month's totals untouched by it.
   const payout = st.rows.find(r => r.kind === "payout")!;
-  assert.equal(payout.in, 36000);
-  assert.equal(payout.out, 36000);
+  assert.equal(payout.in, 0);
+  assert.equal(payout.out, 0);
+  assert.match(payout.note, /UGX 36,000 moved from held by reClain to mobile money/);
   const before = st.rows[st.rows.indexOf(payout) - 1];
   assert.equal(payout.balance, before.balance);
+  const payoutOnly = statement([entry(payoutPosting(36000, "2029-12-01", "2029-12-31", "po-9"), "2030-02-02")], "2030-02");
+  assert.equal(payoutOnly.totalIn, 0);
+  assert.equal(payoutOnly.totalOut, 0);
+  assert.equal(payoutOnly.closing, payoutOnly.opening);
   // The refund takes the money back out.
   const refund = st.rows.find(r => r.kind === "refund")!;
   assert.equal(refund.out, 40000);

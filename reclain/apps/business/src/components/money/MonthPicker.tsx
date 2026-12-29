@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { Icon } from "@shared/components/Icon";
-import { monthLabel, recentMonths, shiftMonth } from "@shared/lib/books";
+import { monthLabel, type MonthRefused, recentMonths, shiftMonth } from "@shared/lib/books";
 
 // Which month the Money page shows. Links for the month before and after, and a plain GET form
 // to jump further back, so it works without JavaScript and the address can be shared.
-export function MonthPicker({ month, thisMonth, refused }: { month: string; thisMonth: string; refused: boolean }) {
+export function MonthPicker({ month, thisMonth, refused }: { month: string; thisMonth: string; refused: MonthRefused }) {
   const prev = shiftMonth(month, -1);
   const next = shiftMonth(month, 1);
   const options = recentMonths(thisMonth, 24);
@@ -33,7 +33,7 @@ export function MonthPicker({ month, thisMonth, refused }: { month: string; this
       <form method="get" action="/money" className="dash-day-form money-month-form">
         <div className="field">
           <label htmlFor="money-month">Jump to a month</label>
-          <select id="money-month" name="month" defaultValue={month}>
+          <select key={month} id="money-month" name="month" defaultValue={month}>
             {options.map(m => (
               <option key={m} value={m}>
                 {monthLabel(m)}
@@ -48,7 +48,7 @@ export function MonthPicker({ month, thisMonth, refused }: { month: string; this
       {refused && (
         <p className="notice notice-info money-notice" role="status">
           <Icon name="alert" />
-          That month hasn&rsquo;t happened yet, so here&rsquo;s this month instead.
+          {refused === "future" ? <>That month hasn&rsquo;t happened yet, so here&rsquo;s this month instead.</> : <>That isn&rsquo;t a month we can show, so here&rsquo;s this month instead.</>}
         </p>
       )}
     </div>

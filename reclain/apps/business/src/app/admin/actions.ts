@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { site } from "@shared/config/site";
+import { SECURITY_CATEGORY, site } from "@shared/config/site";
 import { getSessionUser } from "@shared/lib/auth";
 import { data, isDataError } from "@shared/lib/data";
 import { ADMIN_OPS, ADMIN_TARGET, adminOps, type AdminOp } from "@/components/dashboard/logic";
@@ -33,6 +33,19 @@ export async function setBusinessStatusAction(_prev: FormResult, formData: FormD
     // Checked against the status now, not the one on screen, so a stale tab can't undo a decision.
     if (!adminOps(business.status).includes(op.data)) {
       return { message: "That business has changed since this page loaded. Refresh to see where it's at." };
+    }
+    // Security firms go live only once their company registration has passed (the database
+    // refuses it too; this is the friendlier message).
+    if (ADMIN_TARGET[op.data] === "published" && business.categoryId === SECURITY_CATEGORY) {
+      const registration = (await data.verification.listChecks(business.id)).find(c => c.kind === "registration");
+      if (registration?.status !== "passed") {
+        return {
+          message:
+            registration?.status === "submitted"
+              ? "Pass their registration check first (Verification tab)."
+              : "Their company registration hasn't passed yet. Ask the owner to send it from their Verification page; it shows up in the queue here once it's sent.",
+        };
+      }
     }
     const updated = await data.setBusinessStatus(business.id, ADMIN_TARGET[op.data]);
     revalidatePath("/admin");

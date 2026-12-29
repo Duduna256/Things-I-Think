@@ -26,8 +26,9 @@ interface QueueItem {
 export default async function AdminVerificationPage() {
   await requireAdmin();
   const businesses = await data.listBusinessesForAdmin();
-  // One list per business: the data source has no cross-business query, which is fine at this scale.
-  const lists = await Promise.all(businesses.map(b => data.verification.listChecks(b.id).catch((): BusinessCheck[] => [])));
+  // One list per business: the data source has no cross-business query, which is fine at this
+  // scale. A failed read surfaces as the error screen rather than as "no checks on file".
+  const lists: BusinessCheck[][] = await Promise.all(businesses.map(b => data.verification.listChecks(b.id)));
   const checksOf = new Map(businesses.map((b, i) => [b.id, lists[i]]));
   const byId = new Map(businesses.map(b => [b.id, b]));
 
@@ -105,11 +106,19 @@ export default async function AdminVerificationPage() {
                       <td data-label="Evidence">
                         {evidenceUrl ? (
                           // Browsers refuse to navigate a tab to a data: URL, so the demo's copy downloads instead.
-                          <a className="btn btn-ghost btn-sm ver-evidence" href={evidenceUrl} target={isData ? undefined : "_blank"} rel="noopener" download={isData ? `${business.slug}-${check.kind}` : undefined}>
+                          <a
+                            className="btn btn-ghost btn-sm ver-evidence"
+                            href={evidenceUrl}
+                            target={isData ? undefined : "_blank"}
+                            rel="noopener"
+                            download={isData ? (check.evidencePath?.split("/").pop() ?? `${business.slug}-${check.kind}`) : undefined}
+                          >
                             <Icon name="eye" />
                             View evidence
                             <span className="sr-only"> for {business.name}&apos;s {info.label.toLowerCase()} check{isData ? " (downloads)" : " (opens in a new tab)"}</span>
                           </a>
+                        ) : check.evidencePath ? (
+                          <span className="muted">Couldn&apos;t load the file. Refresh the page.</span>
                         ) : (
                           <span className="muted">No file. {check.note ? "Read the note." : ""}</span>
                         )}

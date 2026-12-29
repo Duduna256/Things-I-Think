@@ -9,6 +9,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { SECURITY_CATEGORY } from "../../config/site";
 import { createClient } from "../supabase/server";
+import { createAdminClient } from "../supabase/admin";
 import {
   canSend,
   CHECK_KINDS,
@@ -30,6 +31,17 @@ import type { BusinessCheck, UploadFile } from "../types";
 import { DataError, fromPostgrest } from "./errors";
 import type { VerificationSource } from "./source";
 import { mapBusiness, must, uid, type Row } from "./supabase-core";
+
+// Remove a file nothing points at (an upload whose check row was then refused). Best effort: a
+// missing server key or a storage error leaves the file behind, which costs nothing but space.
+async function removeOrphan(path: string): Promise<void> {
+  try {
+    const { error } = await createAdminClient().storage.from(BUCKET).remove([path]);
+    if (error) console.warn("verification: couldn't remove an orphaned upload", path, error.message);
+  } catch (e) {
+    console.warn("verification: couldn't remove an orphaned upload", path, e instanceof Error ? e.message : e);
+  }
+}
 
 const BUCKET = "verification";
 
@@ -114,8 +126,9 @@ export const supabaseVerification: VerificationSource = {
     const q = existing ? sb.from("business_checks").update(row).eq("id", id).select("*").single() : sb.from("business_checks").insert({ id, ...row }).select("*").single();
     const { data, error } = await q;
     if (error || !data) {
-      // Nothing points at the upload now; tidy it if the bucket lets us (it may not).
-      if (evidence && evidence !== existing?.evidencePath) await sb.storage.from(BUCKET).remove([evidence]).catch(() => undefined);
+      // Nothing points at the upload now. Owners may add files but never remove them (so the
+      // evidence behind a passed check stays put), so the server tidies this one itself.
+      if (evidence && evidence !== existing?.evidencePath) await removeOrphan(evidence);
       throw checkError(error);
     }
     return mapCheck(data);

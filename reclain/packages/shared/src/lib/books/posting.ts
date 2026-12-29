@@ -80,8 +80,10 @@ export function bookingPostings(
   if (online && fee > 0 && after.status === "completed" && after.paymentStatus === "paid") {
     add({ kind: "fee", memo: `${memo} fee`, reference: after.ref, lines: [debit("5000", fee), credit("1200", fee)] });
   }
-  // Paid, then cancelled: the money goes back, so the receipt is reversed.
-  if (after.status === "cancelled" && before.status !== "cancelled" && after.paymentStatus === "paid") {
+  // Paid, then cancelled: the money goes back, so the receipt is reversed. The same when a late
+  // payment lands on a booking that had already expired and lost its slot: it stays cancelled,
+  // the receipt posts, and the refund posts with it, so nothing is counted as held.
+  if (after.status === "cancelled" && after.paymentStatus === "paid" && (before.status !== "cancelled" || before.paymentStatus !== "paid")) {
     add({ kind: "refund", memo: `Refund for booking ${after.ref}`, reference: after.ref, lines: [debit("1100", after.total), credit(moneyIn, after.total)] });
   }
   return out;

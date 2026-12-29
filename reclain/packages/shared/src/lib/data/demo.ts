@@ -9,6 +9,7 @@ import { SECURITY_CATEGORY, site } from "../../config/site";
 import { features } from "../../config/features";
 import { latestStart, priceBooking, effectiveLocation } from "../booking/rules";
 import { addDays, localParts, parseHHMM, todayLocal } from "../time";
+import { passedKinds } from "../verification/rules";
 import { DataError } from "./errors";
 import { applyFilter } from "./search";
 import type { DataSource, ServiceIndexEntry } from "./source";
@@ -45,6 +46,13 @@ import { demoBooks, postBookingTransition } from "./demo-books";
 import { demoCapacity } from "./demo-capacity";
 import { demoJobs } from "./demo-jobs";
 import { demoVerification } from "./demo-verification";
+
+// A security firm is listed only once its company registration has passed (the database's
+// admin_set_business_status and guard_business_update say the same).
+async function requireRegistration(b: Business, message: string): Promise<void> {
+  if (b.categoryId !== SECURITY_CATEGORY) return;
+  if (!passedKinds(await demoVerification.listChecks(b.id)).has("registration")) throw new DataError("forbidden", message);
+}
 
 export const demoSource: DataSource = {
   mode: "demo",
@@ -362,8 +370,11 @@ export const demoSource: DataSource = {
     const user = await me();
     const b = db().businesses.find(x => x.id === id && x.ownerId === user.id);
     if (!b || b.status !== "draft") throw new DataError("invalid", "Only a draft can be sent for review.");
-    // With approval switched off, owners publish straight away.
-    b.status = features.businessApproval ? "pending" : "published";
+    // With approval switched off, owners publish straight away, except a security firm whose
+    // registration check hasn't passed (guard_business_update, migration 16).
+    const next = features.businessApproval ? "pending" : "published";
+    if (next === "published") await requireRegistration(b, "Security firms go live once their registration check has passed.");
+    b.status = next;
     return b;
   },
   async upsertService(businessId, input) {
@@ -499,6 +510,8 @@ export const demoSource: DataSource = {
     if (!user.isAdmin) throw new DataError("forbidden", "Admins only.");
     const b = db().businesses.find(x => x.id === id);
     if (!b) throw new DataError("not_found", "Business not found.");
+    // admin_set_business_status(): a security firm goes live only once its registration check has passed.
+    if (status === "published") await requireRegistration(b, "Pass their registration check first.");
     b.status = status;
     return b;
   },

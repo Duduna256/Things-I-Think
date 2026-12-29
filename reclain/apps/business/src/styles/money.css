@@ -12,7 +12,7 @@
 .money-notice { margin: 0; }
 
 /* ---------- Cards ---------- */
-.money-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.money-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } /* three a row: six cards, two rows, and the amounts never wrap */
 .money-card b { font-size: clamp(1.25rem, 2.2vw, 1.7rem); padding-block: 0.1em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .money-card .muted { font-size: 0.85rem; line-height: 1.35; }
 .money-card.is-minus b { color: var(--err); }
